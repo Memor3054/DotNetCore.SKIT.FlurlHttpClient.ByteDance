@@ -52,6 +52,11 @@ namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
         public IFlurlRequest CreateFlurlRequest(DouyinOpenRequest request, HttpMethod httpMethod, params object[] urlSegments)
         {
             IFlurlRequest flurlRequest = base.CreateFlurlRequest(request, httpMethod, urlSegments);
+            foreach (var interceptor in Interceptors)
+            {
+                if (interceptor is DouyinOpenHttpLoggingInterceptor logging)
+                    logging.CaptureRequest(flurlRequest, request);
+            }
 
             return flurlRequest;
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
+using Microsoft.Extensions.Logging;
 
 namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
 {
@@ -12,6 +13,7 @@ namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
         private readonly DouyinOpenClientOptions _options;
         private readonly IList<Action<CommonClientSettings>> _configures;
         private readonly IList<HttpInterceptor> _interceptors;
+        private ILogger? _httpLogger;
         private HttpClient? _httpClient;
         private bool? _disposeClient;
 
@@ -62,6 +64,15 @@ namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
             return this;
         }
 
+        /// <summary>Enables centralized logging of HTTP calls, including a redacted SDK request snapshot and the response body.</summary>
+        public DouyinOpenClientBuilder UseHttpLogging(ILogger logger)
+        {
+            if (logger is null) throw new ArgumentNullException(nameof(logger));
+
+            _httpLogger = logger;
+            return this;
+        }
+
         public DouyinOpenClient Build()
         {
             DouyinOpenClient client = _disposeClient.HasValue
@@ -71,6 +82,11 @@ namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
             foreach (Action<CommonClientSettings> configure in _configures)
             {
                 client.Configure(configure);
+            }
+
+            if (_httpLogger != null)
+            {
+                client.Interceptors.Add(new DouyinOpenHttpLoggingInterceptor(_httpLogger));
             }
 
             foreach (HttpInterceptor interceptor in _interceptors)
@@ -84,6 +100,13 @@ namespace SKIT.FlurlHttpClient.ByteDance.DouyinOpen
 
     partial class DouyinOpenClientBuilder
     {
+        /// <summary>Creates a builder and enables HTTP logging when a logger is supplied.</summary>
+        public static DouyinOpenClientBuilder Create(DouyinOpenClientOptions options, ILogger? logger)
+        {
+            var builder = Create(options);
+            return logger is null ? builder : builder.UseHttpLogging(logger);
+        }
+
         public static DouyinOpenClientBuilder Create(DouyinOpenClientOptions options)
         {
             if (options is null) throw new ArgumentNullException(nameof(options));
